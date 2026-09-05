@@ -14,15 +14,15 @@ def delivery_report(err, msg): # fonction pour signaler la livraison des message
 
 topic = "client_tickets" # nom du topic dans lequel on va envoyer les messages
 
-for i in range(10): # boucle pour envoyer 10 messages
+for i in range(1,11): # boucle pour envoyer 10 messages
     for j in range(random.randint(1, 2000)): # boucle pour envoyer un nombre aléatoire numéro client
         ticket = {
             "id": i,
             "id_client":j,
-            "date et heure": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+            "date_et_heure": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
             "demande": f"Demande du client {j} pour le ticket {i}",
             "type_demande": random.choice(["réclamation", "information", "suggestion"]),
-            "priorité": random.choice(["basse", "moyenne", "haute"])
+            "priorite": random.choice(["basse", "moyenne", "haute"])
 
     }
     producer.produce(
