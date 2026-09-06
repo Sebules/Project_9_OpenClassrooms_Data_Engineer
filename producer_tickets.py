@@ -14,8 +14,8 @@ def delivery_report(err, msg): # fonction pour signaler la livraison des message
 
 topic = "client_tickets" # nom du topic dans lequel on va envoyer les messages
 
-for i in range(1,11): # boucle pour envoyer 10 messages
-    for j in range(random.randint(1, 2000)): # boucle pour envoyer un nombre aléatoire numéro client
+for i in range(1,100): # boucle pour envoyer 100 messages
+    for j in range(random.randint(1, 10000)): # boucle pour envoyer un nombre aléatoire numéro client
         ticket = {
             "id": i,
             "id_client":j,
@@ -27,7 +27,7 @@ for i in range(1,11): # boucle pour envoyer 10 messages
     }
     producer.produce(
         topic=topic, # topic dans lequel on va envoyer le message
-        key=str(i), # clé du message (ici l'id du ticket)
+        key=str(i)+"-"+str(j)+"-"+time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()), # clé du message (ici l'id du ticket et l'id du client et la date et l'heure de la demande)
         value=json.dumps(ticket).encode('utf-8'), # valeur du message (ici le ticket en format JSON) et encodé en UTF-8
         callback=delivery_report # fonction de rappel pour signaler la livraison du message
     )

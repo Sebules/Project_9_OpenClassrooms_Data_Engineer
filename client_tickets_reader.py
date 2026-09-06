@@ -32,11 +32,13 @@ df = df\
     .withColumn('validTicket', when((col('id') > 1) & (col('id_client') > 1), "Yes").otherwise("No"))\
     .withColumn("type", when(col("type_demande") == "réclamation", "R").when(col("type_demande") == "information", "I").when(col("type_demande") == "suggestion", "S").otherwise("Unknown"))\
     .withColumn("urgence", when(col("priorite") == "basse", "3").when(col("priorite") == "moyenne", "2").when(col("priorite") == "haute", "1").otherwise("Unknown"))\
-    .withColumn("value", to_json(struct(col("demande"), col("validTicket"), col("type"), col("urgence")))) # Création d'une nouvelle colonne "value" contenant les informations pertinentes sous forme de JSON
+    .withColumn("equipe", when(col("type_demande") == "réclamation", "Equipe SAV").when(col("type_demande") == "information", "Equipe Support").when(col("type_demande") == "suggestion", "Equipe Development").otherwise("Unknown"))\
+    .withColumn("key", concat(col("id").cast(StringType()), lit("-"), col("id_client").cast(StringType()), lit("-"), col("date_et_heure")))\
+    .withColumn("value", to_json(struct(col("demande"), col("validTicket"), col("type"), col("urgence"), col("equipe")))) # Création d'une nouvelle colonne "value" contenant les informations pertinentes sous forme de JSON
 
 # Écriture du flux de données transformé dans le topic Kafka "tickets-validity"
 query = df\
-    .select("value")\
+    .select("key", "value")\
     .writeStream\
     .format('kafka')\
     .option('kafka.bootstrap.servers', 'localhost:19092')\
