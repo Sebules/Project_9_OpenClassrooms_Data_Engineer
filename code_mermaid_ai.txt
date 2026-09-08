@@ -1,0 +1,50 @@
+flowchart TB
+    P["1 producer_tickets.py
+(confluent-kafka)
+Génère des tickets aléatoires
+(id, id_client, demande, type_demande, priorite)"]
+
+    T1[["Topic Redpanda
+client_tickets"]]
+
+    R["2️ client_tickets_reader.py
+(PySpark Structured Streaming)
+- validTicket (Yes/No)
+- type (R/I/S)
+- urgence (1/2/3)
+- equipe (SAV/Support/Development)"]
+
+    T2[["Topic Redpanda
+tickets-validity"]]
+
+    C["3️ count_tickets_equipe.py
+(PySpark, outputMode complete)
+groupBy(equipe).count()"]
+    E["4️ export_tickets.py
+(PySpark writeStream)
+format parquet"]
+
+    T3[["Topic Redpanda
+tickets-par-equipe"]]
+    PQ[("Fichiers Parquet
+export_tickets_valides/")]
+    PD["Analyse Pandas
+(pd.read_parquet)"]
+
+    P -->|produce| T1
+    T1 -->|readStream kafka| R
+    R -->|writeStream kafka| T2
+    T2 -->|readStream kafka| C
+    T2 -->|readStream kafka| E
+    C -->|writeStream kafka| T3
+    E -->|writeStream parquet| PQ
+    PQ --> PD
+
+    style T1 fill:#fdebd0,stroke:#e67e22
+    style T2 fill:#fdebd0,stroke:#e67e22
+    style T3 fill:#fdebd0,stroke:#e67e22
+    style R fill:#d6eaf8,stroke:#2980b9
+    style C fill:#d6eaf8,stroke:#2980b9
+    style E fill:#d6eaf8,stroke:#2980b9
+    style PQ fill:#d5f5e3,stroke:#27ae60
+    style PD fill:#d5f5e3,stroke:#27ae60
