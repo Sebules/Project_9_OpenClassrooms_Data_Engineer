@@ -52,6 +52,7 @@ services:
       - 18082:18082
       - 19092:19092
       - 19644:9644
+    # Healthcheck to ensure the Redpanda broker is healthy before starting other services that depend on it.  
     healthcheck:
       test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
       interval: 5s
@@ -95,8 +96,15 @@ services:
       - 28082:28082
       - 29092:29092
       - 29644:9644
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     depends_on:
-      - redpanda-indutech-0
+      redpanda-indutech-0:
+          condition: service_healthy
   redpanda-indutech-2:
     command:
       - redpanda
@@ -133,8 +141,15 @@ services:
       - 38082:38082
       - 39092:39092
       - 39644:9644
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     depends_on:
-      - redpanda-indutech-0
+      redpanda-indutech-0:
+          condition: service_healthy
   
   # Redpanda Console is the web-based user interface for Redpanda. It allows you to manage topics, view messages, and monitor the cluster.
   console:
@@ -175,6 +190,14 @@ services:
       - --packages
       - org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.0
       - /opt/spark/work-dir/client_tickets_reader.py
+    volumes:
+      - ./chkpoint:/app/chkpoint
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'client_tickets_reader.py' > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
     depends_on:
       redpanda-indutech-0:
           condition: service_healthy
@@ -188,6 +211,8 @@ services:
       dockerfile: Dockerfile.producer
     container_name: redpanda-producer-tickets
     depends_on:
+      tickets-reader:
+          condition: service_healthy
       redpanda-indutech-0:
           condition: service_healthy
     networks:
@@ -206,7 +231,17 @@ services:
       - --packages
       - org.apache.spark:spark-sql-kafka-0-10_2.13:4.2.0
       - /opt/spark/work-dir/count_tickets_equipe.py
+    volumes:
+      - ./chkpoint_count:/app/chkpoint_count
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'count_tickets_equipe.py' > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     depends_on:
+      producer:
+          condition: service_completed_successfully
       redpanda-indutech-0:
           condition: service_healthy
     networks:
@@ -227,7 +262,18 @@ services:
       - /opt/spark/work-dir/export_tickets.py
     volumes:
       - ./export_tickets_valides:/app/export_tickets_valides
+      - ./chkpoint_export:/app/chkpoint_export
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'export_tickets.py' > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     depends_on:
+      tickets-equipe:
+          condition: service_healthy
+      producer:
+          condition: service_completed_successfully
       redpanda-indutech-0:
           condition: service_healthy
     networks:

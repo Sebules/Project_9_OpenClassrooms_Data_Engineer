@@ -37,8 +37,8 @@ df_stream_parsed = df_stream.selectExpr(
 # Écriture du flux de données transformé dans un fichier Parquet
 query = df_stream_parsed.writeStream \
     .format("parquet") \
-    .option("path", "export_tickets_valides") \
-    .option("checkpointLocation", "chkpoint_export") \
+    .option("path", "/app/export_tickets_valides") \
+    .option("checkpointLocation", "/app/chkpoint_export") \
     .start()
 
 query.awaitTermination()

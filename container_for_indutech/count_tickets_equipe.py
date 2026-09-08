@@ -48,7 +48,7 @@ query_count = df_count_with_key \
     .option('kafka.bootstrap.servers', 'redpanda-indutech-0:9092')\
     .option("truncate", "false") \
     .option('topic', 'tickets-par-equipe')\
-    .option('checkpointLocation', 'chkpoint_count')\
+    .option('checkpointLocation', '/app/chkpoint_count')\
     .start()
 
 query_count.awaitTermination()

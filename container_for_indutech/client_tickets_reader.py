@@ -43,7 +43,7 @@ query = df\
     .format('kafka')\
     .option('kafka.bootstrap.servers', 'redpanda-indutech-0:9092')\
     .option('topic', 'tickets-validity')\
-    .option('checkpointLocation', 'chkpoint')\
+    .option('checkpointLocation', '/app/chkpoint')\
     .start()
 
 query.awaitTermination()
