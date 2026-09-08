@@ -17,29 +17,28 @@ df_stream = spark.readStream \
     .load()
 
 # Définition du schéma JSON pour les tickets clients validés
-schema = StructType([
-    StructField("key", StringType()),
+schema = StructType([    
     StructField("demande", StringType()),
-    StructField("ValidTicket", TimestampType()),
-    StructField("type", DoubleType()),
-    StructField("urgence", DoubleType()),
+    StructField("validTicket", StringType()),
+    StructField("type", StringType()),
+    StructField("urgence", StringType()),
     StructField("equipe", StringType())
 ])
 
 #  parser le flux de données pour extraire les informations pertinentes
 df_stream_parsed = df_stream.selectExpr(
+        "CAST(key AS STRING) as kafka_key",
        "CAST(value AS STRING) as value_json",
        "timestamp as kafka_timestamp",
        "offset", "partition"
    ).withColumn("data", from_json(col("value_json"), schema)) \
-    .select("data.*", "kafka_timestamp", "offset", "partition")
+    .select("data.*", "kafka_key", "kafka_timestamp", "offset", "partition")
 
 # Écriture du flux de données transformé dans un fichier Parquet
 query = df_stream_parsed.writeStream \
     .format("parquet") \
     .option("path", "export_tickets_valides") \
     .option("checkpointLocation", "chkpoint_export") \
-    .trigger(processingTime="30 seconds") \
     .start()
 
 query.awaitTermination()
