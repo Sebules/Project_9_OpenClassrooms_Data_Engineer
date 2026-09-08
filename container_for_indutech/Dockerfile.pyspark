@@ -1,0 +1,16 @@
+# Dockerfile.pyspark
+# apache/spark:4.2.0-scala2.13-java25-python3-ubuntu is a base image that includes Apache Spark, Scala, Java, and Python. https://hub.docker.com/r/apache/spark/tags?name=4.2.0
+FROM apache/spark:4.2.0-scala2.13-java25-python3-ubuntu
+
+
+USER root
+
+RUN mkdir -p /tmp/.ivy \
+    && chmod -R 777 /tmp/.ivy
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+USER spark
+WORKDIR /opt/spark/work-dir
+COPY client_tickets_reader.py count_tickets_equipe.py export_tickets.py .
