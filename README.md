@@ -34,16 +34,16 @@ Le pipeline repose sur **4 scripts Python** qui se relaient autour de 3 topics R
 
 ```mermaid
 flowchart TB
-    P["1️⃣ producer_tickets.py\n(confluent-kafka)\nGénère des tickets aléatoires\n(id, id_client, demande, type_demande, priorite)"]
+    P["1️ producer_tickets.py\n(confluent-kafka)\nGénère des tickets aléatoires\n(id, id_client, demande, type_demande, priorite)"]
 
     T1[["Topic Redpanda\nclient_tickets"]]
 
-    R["2️⃣ client_tickets_reader.py\n(PySpark Structured Streaming)\n- validTicket (Yes/No)\n- type (R/I/S)\n- urgence (1/2/3)\n- equipe (SAV/Support/Development)"]
+    R["2️ client_tickets_reader.py\n(PySpark Structured Streaming)\n- validTicket (Yes/No)\n- type (R/I/S)\n- urgence (1/2/3)\n- equipe (SAV/Support/Development)"]
 
     T2[["Topic Redpanda\ntickets-validity"]]
 
-    C["3️⃣ count_tickets_equipe.py\n(PySpark, outputMode complete)\ngroupBy(equipe).count()"]
-    E["4️⃣ export_tickets.py\n(PySpark writeStream)\nformat parquet"]
+    C["3️ count_tickets_equipe.py\n(PySpark, outputMode complete)\ngroupBy(equipe).count()"]
+    E["4️ export_tickets.py\n(PySpark writeStream)\nformat parquet"]
 
     T3[["Topic Redpanda\ntickets-par-equipe"]]
     PQ[("Fichiers Parquet\nexport_tickets_valides/")]
@@ -120,7 +120,7 @@ Lit le flux du topic `client_tickets`, parse le JSON selon un schéma défini, p
 - `validTicket` : `Yes` si `id > 1` et `id_client > 1`, sinon `No` ;
 - `type` : version courte du type de demande (`R`, `I`, `S`) ;
 - `urgence` : traduction de la priorité en niveau numérique (`1` = haute, `2` = moyenne, `3` = basse) ;
-- **`equipe`** : équipe de support assignée selon le type de demande (`réclamation` → Équipe SAV, `information` → Équipe Support, `suggestion` → Équipe Development).
+- `equipe` : équipe de support assignée selon le type de demande (`réclamation` → Équipe SAV, `information` → Équipe Support, `suggestion` → Équipe Development).
 
 Le résultat est republié dans le topic `tickets-validity`.
 
@@ -179,7 +179,7 @@ query.awaitTermination()
 
 #### 3. `count_tickets_equipe.py` — Répartition par équipe
 
-Lit le flux `tickets-validity`, parse le JSON, puis **agrège en temps réel le nombre de tickets par équipe** (`groupBy("equipe").count()`), et republie ce comptage (mis à jour en continu, `outputMode("complete")`) dans le topic `tickets-par-equipe`.
+Lit le flux `tickets-validity`, parse le JSON, puis agrège en temps réel le nombre de tickets par équipe (`groupBy("equipe").count()`), et republie ce comptage (mis à jour en continu, `outputMode("complete")`) dans le topic `tickets-par-equipe`.
 
 ```python
 from pyspark.sql import SparkSession
@@ -236,7 +236,7 @@ Exemple de résultat consultable sur le topic `tickets-par-equipe` :
 
 #### 4. `export_tickets.py` — Export Parquet
 
-Lit également le flux `tickets-validity`, ajoute les métadonnées Kafka (`kafka_key`, `kafka_timestamp`, `offset`, `partition`), puis **écrit en continu les tickets validés au format Parquet** dans le dossier `export_tickets_valides/`, avec un `checkpointLocation` dédié pour garantir la tolérance aux pannes (reprise sans perte ni doublon en cas de redémarrage).
+Lit également le flux `tickets-validity`, ajoute les métadonnées Kafka (`kafka_key`, `kafka_timestamp`, `offset`, `partition`), puis écrit en continu les tickets validés au format Parquet dans le dossier `export_tickets_valides/`, avec un `checkpointLocation` dédié pour garantir la tolérance aux pannes (reprise sans perte ni doublon en cas de redémarrage).
 
 ```python
 from pyspark.sql import SparkSession
@@ -277,7 +277,7 @@ query = df_stream_parsed.writeStream \
 query.awaitTermination()
 ```
 
-Les fichiers Parquet exportés sont ensuite relus et explorés avec pandas :
+Les fichiers Parquet exportés peuvent ensuite être relus et explorés avec pandas :
 
 ```python
 import pandas as pd
@@ -285,17 +285,11 @@ df = pd.read_parquet("export_tickets_valides")  # lit tout le dossier automatiqu
 df.head()
 ```
 
-### Étape 1 — Configurer Redpanda
-
-- Installation via Docker et le `docker-compose.yml` officiel Redpanda (quickstart mono-broker).
-- Création du topic : `docker exec -it redpanda-0 rpk topic create client_tickets`
-- Console d'administration accessible sur `http://localhost:8080/`.
-
-### Étape 4 — Conteneurisation complète
+### Conteneurisation complète
 
 Le `docker-compose.yml` final déploie :
 - un **cluster Redpanda à 3 brokers** (`redpanda-indutech-0/1/2`) avec `healthcheck` sur chaque nœud ;
-- une **console Redpanda** pour l'administration ;
+- une **console Redpanda** pour l'administration accessible sur `http://localhost:8080/` ;
 - 4 services applicatifs, orchestrés dans l'ordre du pipeline grâce à `depends_on` :
   1. `producer` (attend que Redpanda et `tickets-reader` soient prêts) ;
   2. `tickets-reader` (job Spark, script `client_tickets_reader.py`) ;
@@ -327,21 +321,10 @@ container_for_indutech/
 └───export_tickets_valides/
 ```
 
-### Commandes utiles de débogage
-
-```powershell
-# Repartir sur un checkpoint propre
-Remove-Item -Recurse -Force chkpoint_count
-
-# Réinitialiser complètement l'environnement Docker
-docker compose down -v --rmi all --remove-orphans
-docker compose up -d --build
-```
-
 ### Prérequis
 
 - Docker / Docker Compose
-- Python 3.12 + `confluent-kafka`, `pandas`, `pyarrow`
+- Python 3.12 + `confluent-kafka`, `pandas`
 - Java (requis par Spark) et PySpark (`pip install pyspark`)
 - Environnement virtuel Python dédié pour Spark (recommandé en local, non nécessaire avec Docker)
 
@@ -376,16 +359,16 @@ The pipeline is built around **4 Python scripts** that hand data off to each oth
 
 ```mermaid
 flowchart TB
-    P["1️⃣ producer_tickets.py\n(confluent-kafka)\nGenerates random tickets\n(id, id_client, demande, type_demande, priorite)"]
+    P["1️ producer_tickets.py\n(confluent-kafka)\nGenerates random tickets\n(id, id_client, demande, type_demande, priorite)"]
 
     T1[["Redpanda topic\nclient_tickets"]]
 
-    R["2️⃣ client_tickets_reader.py\n(PySpark Structured Streaming)\n- validTicket (Yes/No)\n- type (R/I/S)\n- urgence (1/2/3)\n- equipe (SAV/Support/Development)"]
+    R["2️ client_tickets_reader.py\n(PySpark Structured Streaming)\n- validTicket (Yes/No)\n- type (R/I/S)\n- urgence (1/2/3)\n- equipe (SAV/Support/Development)"]
 
     T2[["Redpanda topic\ntickets-validity"]]
 
-    C["3️⃣ count_tickets_equipe.py\n(PySpark, outputMode complete)\ngroupBy(equipe).count()"]
-    E["4️⃣ export_tickets.py\n(PySpark writeStream)\nparquet format"]
+    C["3️ count_tickets_equipe.py\n(PySpark, outputMode complete)\ngroupBy(equipe).count()"]
+    E["4️ export_tickets.py\n(PySpark writeStream)\nparquet format"]
 
     T3[["Redpanda topic\ntickets-par-equipe"]]
     PQ[("Parquet files\nexport_tickets_valides/")]
@@ -462,7 +445,7 @@ Reads the `client_tickets` stream, parses the JSON against a defined schema, the
 - `validTicket`: `Yes` if `id > 1` and `id_client > 1`, otherwise `No`;
 - `type`: short code for the request type (`R`, `I`, `S`);
 - `urgence`: priority translated into a numeric level (`1` = high, `2` = medium, `3` = low);
-- **`equipe`**: support team assigned based on request type (`réclamation` → Customer Service Team, `information` → Support Team, `suggestion` → Development Team).
+- `equipe`: support team assigned based on request type (`réclamation` → Customer Service Team, `information` → Support Team, `suggestion` → Development Team).
 
 The result is republished to the `tickets-validity` topic.
 
@@ -521,7 +504,7 @@ query.awaitTermination()
 
 #### 3. `count_tickets_equipe.py` — Team breakdown
 
-Reads the `tickets-validity` stream, parses the JSON, then **aggregates the ticket count per team in real time** (`groupBy("equipe").count()`), and republishes this continuously updated count (`outputMode("complete")`) to the `tickets-par-equipe` topic.
+Reads the `tickets-validity` stream, parses the JSON, then aggregates the ticket count per team in real time (`groupBy("equipe").count()`), and republishes this continuously updated count (`outputMode("complete")`) to the `tickets-par-equipe` topic.
 
 ```python
 from pyspark.sql import SparkSession
@@ -578,7 +561,7 @@ Example result on the `tickets-par-equipe` topic:
 
 #### 4. `export_tickets.py` — Parquet export
 
-Also reads the `tickets-validity` stream, adds Kafka metadata (`kafka_key`, `kafka_timestamp`, `offset`, `partition`), then **continuously writes the validated tickets to Parquet** in the `export_tickets_valides/` folder, using a dedicated `checkpointLocation` for fault tolerance (resume without loss or duplication after a restart).
+Also reads the `tickets-validity` stream, adds Kafka metadata (`kafka_key`, `kafka_timestamp`, `offset`, `partition`), then continuously writes the validated tickets to Parquet in the `export_tickets_valides/` folder, using a dedicated `checkpointLocation` for fault tolerance (resume without loss or duplication after a restart).
 
 ```python
 from pyspark.sql import SparkSession
@@ -627,17 +610,12 @@ df = pd.read_parquet("export_tickets_valides")  # reads the whole folder automat
 df.head()
 ```
 
-### Step 1 — Set up Redpanda
 
-- Installed via Docker using Redpanda's official `docker-compose.yml` (single-broker quickstart).
-- Create the topic: `docker exec -it redpanda-0 rpk topic create client_tickets`
-- Admin console available at `http://localhost:8080/`.
-
-### Step 4 — Full containerization
+### Full containerization
 
 The final `docker-compose.yml` deploys:
 - a **3-broker Redpanda cluster** (`redpanda-indutech-0/1/2`) with a `healthcheck` on each node;
-- a **Redpanda console** for administration;
+- a **Redpanda console** for administration available at `http://localhost:8080/`;
 - 4 application services, orchestrated in pipeline order via `depends_on`:
   1. `producer` (waits for Redpanda and `tickets-reader` to be ready);
   2. `tickets-reader` (Spark job running `client_tickets_reader.py`);
@@ -669,20 +647,9 @@ container_for_indutech/
 └───export_tickets_valides/
 ```
 
-### Useful debugging commands
-
-```powershell
-# Reset to a clean checkpoint
-Remove-Item -Recurse -Force chkpoint_count
-
-# Fully reset the Docker environment
-docker compose down -v --rmi all --remove-orphans
-docker compose up -d --build
-```
-
 ### Requirements
 
 - Docker / Docker Compose
-- Python 3.12 + `confluent-kafka`, `pandas`, `pyarrow`
+- Python 3.12 + `confluent-kafka`, `pandas`
 - Java (required by Spark) and PySpark (`pip install pyspark`)
 - Dedicated Python virtual environment for Spark (recommended locally, not needed with Docker)
