@@ -14,7 +14,7 @@ def delivery_report(err, msg): # fonction pour signaler la livraison des message
 
 topic = "client_tickets" # nom du topic dans lequel on va envoyer les messages
 
-for i in range(1,100): # boucle pour envoyer 100 messages
+for i in range(1,50): # boucle pour envoyer 100 messages
     for j in range(random.randint(1, 10000)): # boucle pour envoyer un nombre aléatoire numéro client
         ticket = {
             "id": i,
